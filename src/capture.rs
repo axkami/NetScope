@@ -30,6 +30,7 @@ pub struct CaptureEvent {
 pub struct LossCounters {
     pub events_lost: u32,
     pub buffers_lost: u32,
+    pub query_failed: bool,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -47,6 +48,7 @@ pub struct Capture;
 
 impl Capture {
     pub fn start() -> Result<Receiver<CaptureMessage>, CaptureError> {
+        capture_control::reset_stop_request();
         let (sender, receiver) = mpsc::channel();
         thread::Builder::new()
             .name("netscope-etw".into())
@@ -118,6 +120,7 @@ fn run_collector(sender: Sender<CaptureMessage>) {
         let mut last_loss = LossCounters {
             events_lost: 0,
             buffers_lost: 0,
+            query_failed: false,
         };
         loop {
             let query = ControlTraceW(
@@ -130,8 +133,19 @@ fn run_collector(sender: Sender<CaptureMessage>) {
                 let loss = LossCounters {
                     events_lost: (*props).EventsLost,
                     buffers_lost: (*props).RealTimeBuffersLost,
+                    query_failed: false,
                 };
                 if loss != last_loss {
+                    last_loss = loss;
+                    let _ = sender.send(CaptureMessage::Loss(loss));
+                }
+            } else {
+                let loss = LossCounters {
+                    events_lost: last_loss.events_lost,
+                    buffers_lost: last_loss.buffers_lost,
+                    query_failed: true,
+                };
+                if !last_loss.query_failed {
                     last_loss = loss;
                     let _ = sender.send(CaptureMessage::Loss(loss));
                 }
@@ -155,9 +169,14 @@ fn run_collector(sender: Sender<CaptureMessage>) {
             LossCounters {
                 events_lost: (*props).EventsLost,
                 buffers_lost: (*props).RealTimeBuffersLost,
+                query_failed: false,
             }
         } else {
-            last_loss
+            LossCounters {
+                events_lost: last_loss.events_lost,
+                buffers_lost: last_loss.buffers_lost,
+                query_failed: true,
+            }
         };
         capture_control::take_stop_request();
         if let Ok(result) = result {
@@ -253,11 +272,13 @@ mod tests {
         assert_eq!(
             CaptureMessage::Loss(LossCounters {
                 events_lost: 3,
-                buffers_lost: 2
+                buffers_lost: 2,
+                query_failed: false,
             }),
             CaptureMessage::Loss(LossCounters {
                 events_lost: 3,
-                buffers_lost: 2
+                buffers_lost: 2,
+                query_failed: false,
             })
         );
     }

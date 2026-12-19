@@ -31,16 +31,30 @@ fn main() -> io::Result<()> {
             match events.try_recv() {
                 Ok(capture::CaptureMessage::Event(event)) => aggregate.record_at(event, now),
                 Ok(capture::CaptureMessage::Loss(loss)) => {
-                    capture_state = format!(
-                        "degraded (ETW lost events: {}, buffers: {})",
-                        loss.events_lost, loss.buffers_lost
-                    );
+                    if loss.query_failed {
+                        capture_state = format!(
+                            "degraded (ETW loss query failed; last known events: {}, buffers: {})",
+                            loss.events_lost, loss.buffers_lost
+                        );
+                    } else {
+                        capture_state = format!(
+                            "degraded (ETW lost events: {}, buffers: {})",
+                            loss.events_lost, loss.buffers_lost
+                        );
+                    }
                 }
                 Ok(capture::CaptureMessage::Stopped(loss)) => {
-                    capture_state = format!(
-                        "stopped (ETW lost events: {}, buffers: {})",
-                        loss.events_lost, loss.buffers_lost
-                    );
+                    if loss.query_failed {
+                        capture_state = format!(
+                            "stopped (ETW loss query failed; last known events: {}, buffers: {})",
+                            loss.events_lost, loss.buffers_lost
+                        );
+                    } else {
+                        capture_state = format!(
+                            "stopped (ETW lost events: {}, buffers: {})",
+                            loss.events_lost, loss.buffers_lost
+                        );
+                    }
                     break;
                 }
                 Ok(capture::CaptureMessage::Error(error)) => {
