@@ -1,0 +1,18 @@
+[package]
+name = "netscope"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+windows = { version = "0.62", features = [
+  "Win32_Foundation",
+  "Win32_System_Diagnostics_Etw",
+  "Win32_System_Threading",
+  "Win32_System_Time",
+  "Win32_NetworkManagement_IpHelper",
+  "Win32_NetworkManagement_Ndis",
+  "Win32_System_Diagnostics_ToolHelp",
+  "Win32_System_Console",
+] }
+
+[dev-dependencies]
